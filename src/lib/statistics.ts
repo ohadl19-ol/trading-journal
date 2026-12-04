@@ -1,5 +1,5 @@
 import type { Position } from '@/types'
-import { isOpenPosition } from '@/lib/calculations'
+import { isOpenPosition, positionDirection } from '@/lib/calculations'
 
 export interface PatternBreakdown {
   name: string
@@ -33,7 +33,7 @@ export function computeEquitySummary(allPositions: Position[], initialCapital: n
   let openPositionsMissingPrice = 0
   for (const p of openTrades) {
     if (p.currentPrice !== null && p.currentPrice !== undefined) {
-      unrealizedPnl += p.currentShares * (p.currentPrice - p.avgEntryPrice)
+      unrealizedPnl += p.currentShares * (p.currentPrice - p.avgEntryPrice) * positionDirection(p)
       openPositionsWithPrice += 1
     } else {
       openPositionsMissingPrice += 1
@@ -85,7 +85,7 @@ export function computeEquitySummaryForRange(
   let openPositionsMissingPrice = 0
   for (const p of openInPeriod) {
     if (p.currentPrice !== null && p.currentPrice !== undefined) {
-      unrealizedPnl += p.currentShares * (p.currentPrice - p.avgEntryPrice)
+      unrealizedPnl += p.currentShares * (p.currentPrice - p.avgEntryPrice) * positionDirection(p)
       openPositionsWithPrice += 1
     } else {
       openPositionsMissingPrice += 1

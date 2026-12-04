@@ -19,7 +19,7 @@ import { StatTile, InlineField } from '@/components/ui/labeled-value'
 import { Dialog } from '@/components/ui/dialog'
 import { EquityCurveChart } from '@/components/EquityCurveChart'
 import { computeEquitySummary, computeEquityCurve, computeStreaks, computeStatistics } from '@/lib/statistics'
-import { formatCurrency, formatNumber, formatPercentage, isOpenPosition, isPendingPosition, parseOrderExpiry } from '@/lib/calculations'
+import { formatCurrency, formatNumber, formatPercentage, isOpenPosition, isPendingPosition, parseOrderExpiry, isShortPosition } from '@/lib/calculations'
 import { useLivePricesContext } from '@/hooks/useLivePrices'
 import { computeLiveMetrics } from '@/lib/livePrice'
 import { PriceFreshness } from '@/components/LivePrice'
@@ -249,7 +249,8 @@ export function DashboardPage({ positions, initialCapital, loading, isDemo = fal
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-text">{p.symbol}</span>
-                      {m.nearStop && <Badge variant="loss">{m.price != null && m.price <= p.stopLoss ? 'מתחת לסטופ' : 'קרוב לסטופ'}</Badge>}
+                      {isShortPosition(p) && <Badge variant="warn">שורט</Badge>}
+                      {m.nearStop && <Badge variant="loss">{m.stopDistancePct != null && m.stopDistancePct <= 0 ? 'חצה את הסטופ' : 'קרוב לסטופ'}</Badge>}
                       {!m.nearStop && m.hitTarget && <Badge variant="win">הגיע ליעד</Badge>}
                       <span className="num-tabular text-sm font-semibold text-text">${formatCurrency(m.price)}</span>
                       <PriceFreshness quote={quote} hasSheetPrice={p.currentPrice != null} />

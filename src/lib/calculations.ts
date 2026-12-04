@@ -100,9 +100,30 @@ export function parseOrderExpiry(text: string | null | undefined): string | null
   return year ? `${m[1]}.${m[2]}.${year}` : `${m[1]}.${m[2]}`
 }
 
-/** האם המחיר הנוכחי של פוזיציה פתוחה חצה (ירד עד/מתחת ל)- הסטופ לוס שלה */
+/**
+ * עסקת שורט (מכירה בחסר): מרוויחה כשהמחיר יורד, והסטופ שלה מעל הכניסה.
+ * מזוהה לפי סוג הגרף 'Breakdown', תגית/הערה 'שורט', או סטופ מעל הכניסה.
+ */
+export function isShortPosition(
+  p: Pick<Position, 'pattern' | 'notes' | 'tags' | 'stopLoss' | 'avgEntryPrice'>,
+): boolean {
+  if (String(p.pattern ?? '').trim().toLowerCase() === 'breakdown') return true
+  if ((p.tags ?? []).some((t) => String(t).trim() === 'שורט')) return true
+  if (/(^|\|)\s*שורט\s*(\||$)/.test(p.notes ?? '')) return true
+  return p.avgEntryPrice > 0 && p.stopLoss > p.avgEntryPrice
+}
+
+/** כיוון העסקה: 1 = לונג, −1 = שורט. רווח למניה = (מחיר − כניסה) × כיוון */
+export function positionDirection(p: Parameters<typeof isShortPosition>[0]): 1 | -1 {
+  return isShortPosition(p) ? -1 : 1
+}
+
+/** האם המחיר הנוכחי של פוזיציה פתוחה חצה את הסטופ (לונג: ירד אליו, שורט: עלה אליו) */
 export function isStopLossBreached(position: Position): boolean {
-  return isOpenPosition(position) && position.currentPrice != null && position.currentPrice <= position.stopLoss
+  if (!isOpenPosition(position) || position.currentPrice == null) return false
+  return isShortPosition(position)
+    ? position.currentPrice >= position.stopLoss
+    : position.currentPrice <= position.stopLoss
 }
 
 export function formatCurrency(value: number | null | undefined, digits = 2): string {
