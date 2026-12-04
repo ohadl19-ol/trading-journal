@@ -12,6 +12,7 @@ import {
   isCanceledPosition,
   isOpenPosition,
   isPendingPosition,
+  isShortPosition,
   isStopLossBreached,
   percentageColorClass,
   rrColorClass,
@@ -67,9 +68,11 @@ export function PositionCard({
   const hitTarget = !!live?.hitTarget
   // מרחק הסטופ מהכניסה באחוזים — מחושב תמיד בזמן אמת ממחיר הכניסה והסטופ השמורים,
   // כך שזה נשאר מדויק גם אחרי עדכון סטופ (טריילינג סטופ)
+  const short = isShortPosition(position)
+  const stopGap = (position.avgEntryPrice - position.stopLoss) * (short ? -1 : 1)
   const stopPct =
-    position.avgEntryPrice > 0 && position.stopLoss > 0 && position.avgEntryPrice > position.stopLoss
-      ? ((position.avgEntryPrice - position.stopLoss) / position.avgEntryPrice) * 100
+    position.avgEntryPrice > 0 && position.stopLoss > 0 && stopGap > 0
+      ? (stopGap / position.avgEntryPrice) * 100
       : null
 
   return (
@@ -85,9 +88,9 @@ export function PositionCard({
         {stopBreached && (
           <div className="mb-3 flex items-center gap-2 rounded-lg bg-loss-bg px-3 py-2 text-sm font-medium text-loss">
             <AlertOctagon className="h-4 w-4 shrink-0" />
-            {live?.price != null && live.price <= position.stopLoss
-              ? `המחיר (${formatCurrency(live.price)}$) מתחת לסטופ (${formatCurrency(position.stopLoss)}$)`
-              : `המחיר (${formatCurrency(live?.price ?? position.currentPrice)}$) פחות מ-1% מעל הסטופ (${formatCurrency(position.stopLoss)}$)`}
+            {live?.stopDistancePct != null && live.stopDistancePct <= 0
+              ? `המחיר (${formatCurrency(live.price)}$) ${short ? 'מעל' : 'מתחת ל'}סטופ (${formatCurrency(position.stopLoss)}$)`
+              : `המחיר (${formatCurrency(live?.price ?? position.currentPrice)}$) פחות מ-1% ${short ? 'מתחת ל' : 'מעל ה'}סטופ (${formatCurrency(position.stopLoss)}$)`}
           </div>
         )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

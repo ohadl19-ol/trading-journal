@@ -1,5 +1,6 @@
 import type { Position } from '@/types'
 import { nyDateKey } from '@/lib/marketHours'
+import { positionDirection } from '@/lib/calculations'
 
 /** ציטוט מחיר שהגיע מספק המחירים (דרך השרת). מוצג באפליקציה בלבד — לא נכתב לגיליון. */
 export interface LiveQuote {
@@ -38,10 +39,11 @@ export interface LiveMetrics {
  * ולא משתנים, ולכן 3R − 2R = הסיכון המקורי למניה, ומהם אפשר לשחזר את הסטופ המקורי.
  * אם אין יעדים — משתמשים בסטופ הנוכחי.
  */
-export function originalStopFor(p: Pick<Position, 'target2R' | 'target3R' | 'stopLoss'>): number {
+export function originalStopFor(p: Pick<Position, 'target2R' | 'target3R' | 'stopLoss'>, dir: 1 | -1 = 1): number {
   const t2 = p.target2R
   const t3 = p.target3R
-  if (t2 != null && t3 != null && Number.isFinite(t2) && Number.isFinite(t3) && t3 > t2) {
+  // לונג: היעדים עולים (3R מעל 2R); שורט: היעדים יורדים (3R מתחת ל-2R)
+  if (t2 != null && t3 != null && Number.isFinite(t2) && Number.isFinite(t3) && (t3 - t2) * dir > 0) {
     const r = t3 - t2
     const plannedEntry = t2 - 2 * r
     return plannedEntry - r
@@ -57,17 +59,19 @@ export function computeLiveMetrics(p: Position, quote: LiveQuote | null | undefi
   }
 
   const entry = p.avgEntryPrice
-  const unrealized = (price - entry) * p.currentShares
-  const pctFromEntry = entry > 0 ? ((price - entry) / entry) * 100 : null
-  const risk = entry - originalStopFor(p)
-  const currentR = risk > 0 ? (price - entry) / risk : null
-  const stopDistancePct = p.stopLoss > 0 && price > 0 ? ((price - p.stopLoss) / price) * 100 : null
+  // שורט: מרוויחים כשהמחיר יורד, הסטופ מעל המחיר
+  const dir = positionDirection(p)
+  const unrealized = (price - entry) * p.currentShares * dir
+  const pctFromEntry = entry > 0 ? (((price - entry) * dir) / entry) * 100 : null
+  const risk = (entry - originalStopFor(p, dir)) * dir
+  const currentR = risk > 0 ? ((price - entry) * dir) / risk : null
+  const stopDistancePct = p.stopLoss > 0 && price > 0 ? (((price - p.stopLoss) * dir) / price) * 100 : null
 
   let dailyPnl: number | null = null
   if (quote && quote.previousClose != null) {
     const openedToday = nyDateKey(new Date(p.openDate)) === nyDateKey(now)
     const base = openedToday ? entry : quote.previousClose
-    dailyPnl = (price - base) * p.currentShares
+    dailyPnl = (price - base) * p.currentShares * dir
   }
 
   return {
@@ -78,7 +82,7 @@ export function computeLiveMetrics(p: Position, quote: LiveQuote | null | undefi
     currentR,
     stopDistancePct,
     dailyPnl,
-    nearStop: p.stopLoss > 0 && price <= p.stopLoss * 1.01,
-    hitTarget: p.targetPrice != null && p.targetPrice > 0 && price >= p.targetPrice,
+    nearStop: p.stopLoss > 0 && (dir === 1 ? price <= p.stopLoss * 1.01 : price >= p.stopLoss * 0.99),
+    hitTarget: p.targetPrice != null && p.targetPrice > 0 && (dir === 1 ? price >= p.targetPrice : price <= p.targetPrice),
   }
 }
